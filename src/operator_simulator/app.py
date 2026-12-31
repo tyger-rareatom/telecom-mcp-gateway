@@ -2,6 +2,7 @@
 
 import hmac
 from collections.abc import Callable, Mapping
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from starlette.applications import Starlette
@@ -14,7 +15,7 @@ from operator_simulator.data import Platform, Record, build_platforms
 
 
 def build_simulator(api_keys: Mapping[str, str]) -> Starlette:
-    platforms = build_platforms()
+    platforms = build_platforms(datetime.now(UTC))
 
     def platform_for(request: Request) -> Platform:
         code = request.path_params["country"]
@@ -115,21 +116,22 @@ def _activity(platform: Platform, phone: str) -> list[Record]:
 
 
 def _send_again(platform: Platform, original: Record) -> str:
-    """Create the new message. The clock is fixed, so runs are repeatable."""
+    """Create the new message. It arrives in under a second."""
     number = max(int(message_id.rsplit("-", 1)[1]) for message_id in platform.messages) + 1
     new_id = f"{platform.code}-SMS-{number}"
+    queued = datetime.now(UTC)
+
+    def at(milliseconds: int) -> str:
+        return (queued + timedelta(milliseconds=milliseconds)).isoformat()
+
     platform.messages[new_id] = {
         **original,
         "message_id": new_id,
         "status": "delivered",
         "events": [
-            {"time": "2026-11-16T10:00:00Z", "status": "queued", "detail": "Accepted"},
-            {"time": "2026-11-16T10:00:01Z", "status": "sent", "detail": "Sent to the network"},
-            {
-                "time": "2026-11-16T10:00:04Z",
-                "status": "delivered",
-                "detail": "Confirmed by the handset",
-            },
+            {"time": at(0), "status": "queued", "detail": "Accepted"},
+            {"time": at(200), "status": "sent", "detail": "Sent to the network"},
+            {"time": at(900), "status": "delivered", "detail": "Confirmed by the handset"},
         ],
         "resend_of": original["message_id"],
     }

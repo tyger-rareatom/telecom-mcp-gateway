@@ -16,11 +16,12 @@ enforced in the gateway, not in a prompt.
 | A crafted ID that points to another path | IDs must match a strict pattern, and are escaped in the URL |
 | A retry sends the SMS twice | One fixed idempotency key for each message |
 | An agent denies making a request | An audit line records the user, tool, arguments and result |
-| Customer numbers leak through the audit log | Phone numbers are masked to the last three digits |
+| Customer numbers leak through logs | The audit log and the server log keep only the first three and last three digits |
 | A web page drives a local gateway | Unknown `Host` and `Origin` headers are refused |
 
 ## Known gaps
 
+- **An error traceback in the server log is not masked.** Only log messages are.
 - **Token signing keys do not rotate.** The gateway reads one public key from a file. A real identity
   provider publishes its keys at a URL, and the gateway has to follow them.
 - **A stolen token works until it expires.** Keep lifetimes short.

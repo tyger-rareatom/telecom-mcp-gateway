@@ -38,6 +38,10 @@ def required_scope(tool_name: str) -> str:
     return READ_SCOPE if tool_name in READ_TOOLS else WRITE_SCOPE
 
 
+def _text(result: CallToolResult) -> str:
+    return " ".join(block.text for block in result.content if isinstance(block, TextContent))
+
+
 class ToolPolicy(MethodMiddleware):
     def __init__(self, audit_log: AuditLog) -> None:
         self._audit_log = audit_log
@@ -80,14 +84,16 @@ class ToolPolicy(MethodMiddleware):
         # Record first. If the log is unavailable, the tool does not run.
         self._record(entry, status="started")
         started = time.perf_counter()
-        status = "failed"
+        outcome: dict[str, object] = {"status": "failed"}
         try:
             result = await call_next(ctx, params)
-            status = "error" if getattr(result, "is_error", False) else "ok"
+            outcome = {"status": "ok"}
+            if isinstance(result, CallToolResult) and result.is_error:
+                outcome = {"status": "error", "reason": mask(_text(result))}
             return result
         finally:
             duration_ms = round((time.perf_counter() - started) * 1000)
-            self._record(entry, status=status, duration_ms=duration_ms)
+            self._record(entry, **outcome, duration_ms=duration_ms)
 
     def _record(self, entry: dict[str, object], **outcome: object) -> None:
         try:

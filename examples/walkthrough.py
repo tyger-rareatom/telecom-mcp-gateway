@@ -1,6 +1,6 @@
 """One support case from start to finish, over MCP. Start local-stack first.
 
-The customer says: "I bought a data bundle this morning and never got a receipt."
+The customer says: "I bought a data bundle today and never got a receipt."
 """
 
 import asyncio
