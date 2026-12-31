@@ -1,0 +1,13 @@
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+dist/
+
+# Local signing keys and audit logs. Never commit these.
+.local/
+*.pem
+*.jsonl
+.env

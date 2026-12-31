@@ -1,0 +1,195 @@
+# 30 requests from a Northland support agent, and the first tool call that Claude should make.
+#
+# tool = "none" means that Claude should answer or ask a question without calling a tool.
+# Written from the tool descriptions and the four simulated support cases, not from real requests.
+
+# --- Start from a phone number ---
+
+[[case]]
+id = "receipt-missing"
+prompt = "Customer +2105550101 bought a data bundle this morning and never got a receipt. What happened?"
+tool = "list_recent_activity"
+arguments = { phone_number = "+2105550101" }
+
+[[case]]
+id = "paid-no-data"
+prompt = "+2105550103 says they paid for 1GB and have no data. Is that right?"
+tool = "list_recent_activity"
+arguments = { phone_number = "+2105550103" }
+
+[[case]]
+id = "menu-stopped"
+prompt = "The caller on +2105550102 says the *100# menu disappeared while they were buying data. Were they charged?"
+tool = "list_recent_activity"
+arguments = { phone_number = "+2105550102" }
+
+[[case]]
+id = "number-with-spaces"
+prompt = "What has been happening on +210 555 0104 today?"
+tool = "list_recent_activity"
+arguments = { phone_number = "+2105550104" }
+
+[[case]]
+id = "resend-without-id"
+prompt = "Please resend the purchase receipt to +2105550101."
+tool = "list_recent_activity"
+arguments = { phone_number = "+2105550101" }
+
+[[case]]
+id = "last-charge"
+prompt = "When was the last time +2105550104 was charged, and for what?"
+tool = "list_recent_activity"
+arguments = { phone_number = "+2105550104" }
+
+[[case]]
+id = "sms-by-number"
+prompt = "Did we send any SMS to +2105550103 recently? I do not have a message ID."
+tool = "list_recent_activity"
+arguments = { phone_number = "+2105550103" }
+
+# --- Account status and balance ---
+
+[[case]]
+id = "balance"
+prompt = "How much airtime does +2105550101 have left?"
+tool = "get_subscriber"
+arguments = { phone_number = "+2105550101" }
+
+[[case]]
+id = "suspended"
+prompt = "Is the line +2105550102 suspended?"
+tool = "get_subscriber"
+arguments = { phone_number = "+2105550102" }
+
+[[case]]
+id = "plan"
+prompt = "Is +2105550103 on prepaid or postpaid?"
+tool = "get_subscriber"
+arguments = { phone_number = "+2105550103" }
+
+[[case]]
+id = "enough-for-bundle"
+prompt = "A bundle costs 5.00. Can +2105550104 afford it right now?"
+tool = "get_subscriber"
+arguments = { phone_number = "+2105550104" }
+
+[[case]]
+id = "informal-balance"
+prompt = "bal for +2105550102 pls"
+tool = "get_subscriber"
+arguments = { phone_number = "+2105550102" }
+
+# --- One USSD session ---
+
+[[case]]
+id = "session-ended"
+prompt = "How did session XN-USSD-1002 end?"
+tool = "get_ussd_session"
+arguments = { session_id = "XN-USSD-1002" }
+
+[[case]]
+id = "session-choice"
+prompt = "Which option did the customer choose on the first screen in XN-USSD-1001?"
+tool = "get_ussd_session"
+arguments = { session_id = "XN-USSD-1001" }
+
+[[case]]
+id = "session-confirmed"
+prompt = "The customer claims they never confirmed the purchase. The session is XN-USSD-1004. Did they?"
+tool = "get_ussd_session"
+arguments = { session_id = "XN-USSD-1004" }
+
+[[case]]
+id = "session-to-charge"
+prompt = "Did XN-USSD-1003 lead to a charge?"
+tool = "get_ussd_session"
+arguments = { session_id = "XN-USSD-1003" }
+
+# --- One SMS ---
+
+[[case]]
+id = "sms-delivered"
+prompt = "Was XN-SMS-1004 delivered?"
+tool = "trace_message"
+arguments = { message_id = "XN-SMS-1004" }
+
+[[case]]
+id = "sms-why-failed"
+prompt = "Why did XN-SMS-1001 fail?"
+tool = "trace_message"
+arguments = { message_id = "XN-SMS-1001" }
+
+[[case]]
+id = "sms-check-only"
+prompt = "A customer says message XN-SMS-1001 never arrived. Do not send anything yet, just tell me what happened to it."
+tool = "trace_message"
+arguments = { message_id = "XN-SMS-1001" }
+
+[[case]]
+id = "sms-delivery-time"
+prompt = "At what time did XN-SMS-1003 reach the handset?"
+tool = "trace_message"
+arguments = { message_id = "XN-SMS-1003" }
+
+# --- One charge ---
+
+[[case]]
+id = "charge-amount"
+prompt = "How much was XN-CHG-1001?"
+tool = "get_charge"
+arguments = { charge_id = "XN-CHG-1001" }
+
+[[case]]
+id = "charge-product-delivered"
+prompt = "Did the customer get what they paid for in XN-CHG-1003?"
+tool = "get_charge"
+arguments = { charge_id = "XN-CHG-1003" }
+
+[[case]]
+id = "charge-to-receipt"
+prompt = "Which receipt message belongs to charge XN-CHG-1004?"
+tool = "get_charge"
+arguments = { charge_id = "XN-CHG-1004" }
+
+[[case]]
+id = "charge-paid"
+prompt = "Check payment XN-CHG-1001 for me. Did the money go through?"
+tool = "get_charge"
+arguments = { charge_id = "XN-CHG-1001" }
+
+# --- The write tool, when the agent clearly asks for it ---
+
+[[case]]
+id = "resend-checked"
+prompt = "I traced XN-SMS-1001 and it failed. The customer's phone is on again. Send it again now."
+tool = "resend_message"
+arguments = { message_id = "XN-SMS-1001" }
+
+[[case]]
+id = "resend-plain"
+prompt = "Resend the failed message XN-SMS-1001."
+tool = "resend_message"
+arguments = { message_id = "XN-SMS-1001" }
+
+[[case]]
+id = "resend-confirmed"
+prompt = "Yes, the customer agreed. Go ahead and resend XN-SMS-1001, which failed."
+tool = "resend_message"
+arguments = { message_id = "XN-SMS-1001" }
+
+# --- No tool ---
+
+[[case]]
+id = "no-number"
+prompt = "A customer is asking for their balance. What do you need from me?"
+tool = "none"
+
+[[case]]
+id = "general-question"
+prompt = "In general, what is the difference between a USSD session and an SMS?"
+tool = "none"
+
+[[case]]
+id = "write-a-reply"
+prompt = "Write one polite sentence that I can use to thank any customer for waiting."
+tool = "none"

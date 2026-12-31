@@ -1,0 +1,33 @@
+# Settings for running on one machine. Every country here is fictional.
+
+# The public URL of this gateway. A token is accepted only if it was issued for this URL.
+resource_url = "http://127.0.0.1:8000/mcp"
+issuer = "http://127.0.0.1:9100"
+public_key_file = ".local/dev-public-key.pem"
+audit_log_file = ".local/audit.jsonl"
+host = "127.0.0.1"
+port = 8000
+
+# To add a country, add a block. No code changes.
+# api_key_env names an environment variable, so no key is stored in this file.
+
+[countries.XN]
+name = "Northland"
+currency = "NLD"
+currency_decimals = 2
+base_url = "http://127.0.0.1:9000/XN/v1"
+api_key_env = "OPERATOR_API_KEY_XN"
+
+[countries.XE]
+name = "Eastland"
+currency = "ELS"
+currency_decimals = 2
+base_url = "http://127.0.0.1:9000/XE/v1"
+api_key_env = "OPERATOR_API_KEY_XE"
+
+[countries.XS]
+name = "Southland"
+currency = "SLF"
+currency_decimals = 0
+base_url = "http://127.0.0.1:9000/XS/v1"
+api_key_env = "OPERATOR_API_KEY_XS"
