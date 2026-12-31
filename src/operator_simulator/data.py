@@ -87,7 +87,8 @@ def _build(code: str, dial_code: str, first_id: int, unit: int, now: datetime) -
             "session_id": session_id,
             "receipt_message_id": message_id,
         }
-        final = "failed" if failure else "delivered"
+        # The network keeps trying to deliver an SMS for 30 minutes, then gives up.
+        final, final_seconds = ("failed", 17 + 30 * 60) if failure else ("delivered", 40)
         platform.messages[message_id] = {
             "message_id": message_id,
             "phone_number": phone,
@@ -98,7 +99,7 @@ def _build(code: str, dial_code: str, first_id: int, unit: int, now: datetime) -
                 {"time": at(16), "status": "queued", "detail": "Accepted"},
                 {"time": at(17), "status": "sent", "detail": "Sent to the network"},
                 {
-                    "time": at(40),
+                    "time": at(final_seconds),
                     "status": final,
                     "detail": failure or "Confirmed by the handset",
                 },
@@ -107,7 +108,11 @@ def _build(code: str, dial_code: str, first_id: int, unit: int, now: datetime) -
             "resend_of": None,
         }
 
-    add_case(1, "Test Customer One", failure="Handset switched off until the message expired")
+    add_case(
+        1,
+        "Test Customer One",
+        failure="Handset switched off until the message expired after 30 minutes",
+    )
     add_case(2, "Test Customer Two", completed=False)
     add_case(3, "Test Customer Three", product_status="not_delivered")
     add_case(4, "Test Customer Four")
