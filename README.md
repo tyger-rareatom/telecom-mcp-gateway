@@ -92,20 +92,30 @@ uv run mypy
 
 ### Measure Claude's tool choice
 
-The eval sends Claude [30 support requests](evals/tool_choice_cases.toml), three times each, with the
-gateway's real tool definitions. It grades the first tool call. The target is 27 of 30 in every trial.
+**Result:** Claude Opus 5.6 made the right first tool call in [30 of 30 requests, in each of three
+trials](evals/results/tool_choice_claude-opus-5-6.md). The target was 27 of 30.
+
+The eval sends Claude [30 support requests](evals/tool_choice_cases.toml) with the gateway's real tool
+definitions, and grades the first tool call. An extra lookup does not fail a case, but a write that
+nobody asked for always does.
+
+What the result does not show:
+
+- **Real requests.** The 30 were written from the tool descriptions, not collected from support work.
+- **Whole conversations.** No tool runs, so the eval does not test how Claude reads a result or finishes
+  a case.
+- **Room to improve.** With a perfect score, these requests can reveal that a change made things worse,
+  not that it made them better. Harder requests are needed for that.
+
+To run it yourself:
 
 ```bash
 ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
 uv run python -m evals.tool_choice
 ```
 
-This calls the Claude API, so it costs money. No tool runs. The score and every failure are written to
-`evals/results/`.
-
-An extra lookup does not fail a case, but a write that nobody asked for always does. The requests were
-written from the tool descriptions, not collected from real support work, so the score does not show how
-Claude performs on real customers.
+This calls the Claude API. The full run cost $0.65 on 2026-12-31. Apache Ant is a different program with
+the same name.
 
 ## Find your way around
 
@@ -124,6 +134,6 @@ Claude performs on real customers.
 ## Not built yet
 
 - Sign-in through a real identity provider. `dev-token` stands in for it.
-- A published score for Claude's tool choice. The eval is ready but has not been run.
+- An eval of whole support conversations, with harder requests.
 - Kubernetes and Terraform files.
 - A Java and Spring Boot version of the simulator.
