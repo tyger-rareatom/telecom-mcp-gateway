@@ -90,6 +90,23 @@ uv run ruff check .
 uv run mypy
 ```
 
+### Measure Claude's tool choice
+
+The eval sends Claude [30 support requests](evals/tool_choice_cases.toml), three times each, with the
+gateway's real tool definitions. It grades the first tool call. The target is 27 of 30 in every trial.
+
+```bash
+ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
+uv run python -m evals.tool_choice
+```
+
+This calls the Claude API, so it costs money. No tool runs. The score and every failure are written to
+`evals/results/`.
+
+An extra lookup does not fail a case, but a write that nobody asked for always does. The requests were
+written from the tool descriptions, not collected from real support work, so the score does not show how
+Claude performs on real customers.
+
 ## Find your way around
 
 | Path | Contents |
@@ -100,12 +117,13 @@ uv run mypy
 | [`operator_api.py`](src/telecom_mcp_gateway/operator_api.py) | Calls to a country's platform, with retries |
 | [`models.py`](src/telecom_mcp_gateway/models.py) | The fields that Claude can see |
 | [`operator_simulator/`](src/operator_simulator) | The simulated platforms |
+| [`evals/`](evals) | The test of Claude's tool choice |
 | [`docs/design.md`](docs/design.md) | Why it is built this way |
 | [`docs/security.md`](docs/security.md) | Threats, defences and known gaps |
 
 ## Not built yet
 
 - Sign-in through a real identity provider. `dev-token` stands in for it.
-- A measured score for how often Claude picks the right tool.
+- A published score for Claude's tool choice. The eval is ready but has not been run.
 - Kubernetes and Terraform files.
 - A Java and Spring Boot version of the simulator.

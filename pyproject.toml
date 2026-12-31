@@ -29,10 +29,14 @@ module-name = ["telecom_mcp_gateway", "operator_simulator"]
 
 [dependency-groups]
 dev = [
+    {include-group = "evals"},
     "mypy>=2.5.0",
     "pytest>=9.2.0",
     "pytest-xdist>=3.9.0",
     "ruff>=0.17.8",
+]
+evals = [
+    "anthropic>=2.25.0",
 ]
 
 [tool.pytest.ini_options]
@@ -51,4 +55,4 @@ ignore = ["E501"]
 
 [tool.mypy]
 strict = true
-files = ["src", "tests", "examples"]
+files = ["src", "tests", "examples", "evals"]
