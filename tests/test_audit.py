@@ -1,0 +1,57 @@
+"""Every tool call leaves a record, and a call that cannot be recorded does not run."""
+
+import pytest
+from mcp import MCPError
+
+from tests.conftest import Connect, Stack
+from tests.helpers import READ, WRITE, error, ok
+
+pytestmark = pytest.mark.anyio
+
+
+async def test_a_call_is_recorded_before_and_after(connect: Connect, stack: Stack) -> None:
+    async with connect("XN") as client:
+        await ok(client, "get_charge", charge_id="XN-CHG-1001")
+    started, finished = stack.audit()
+    assert (started["status"], finished["status"]) == ("started", "ok")
+    assert started["call_id"] == finished["call_id"]
+    assert finished["duration_ms"] >= 0
+    for entry in (started, finished):
+        assert entry["user"] == "demo-agent"
+        assert entry["country"] == "XN"
+        assert entry["tool"] == "get_charge"
+        assert entry["arguments"] == {"charge_id": "XN-CHG-1001"}
+
+
+async def test_refused_and_failed_calls_are_recorded_too(connect: Connect, stack: Stack) -> None:
+    async with connect("XN", READ) as client:
+        await error(client, "resend_message", message_id="XN-SMS-1001")  # No permission.
+        await error(client, "get_charge", charge_id="XE-CHG-2001")  # Another country's record.
+        await error(client, "get_charge", charge_id="not an id")  # Invalid argument.
+        await error(client, "delete_everything")  # No such tool.
+    statuses = [(entry["tool"], entry["status"]) for entry in stack.audit()]
+    assert statuses == [
+        ("resend_message", "denied"),
+        ("get_charge", "started"),
+        ("get_charge", "error"),
+        ("get_charge", "started"),
+        ("get_charge", "error"),
+        ("delete_everything", "denied"),
+    ]
+
+
+async def test_phone_numbers_are_masked(connect: Connect, stack: Stack) -> None:
+    async with connect("XN") as client:
+        await ok(client, "get_subscriber", phone_number="+2105550101")
+        # Also when Claude puts the number in the wrong place.
+        await error(client, "get_charge", charge_id="+2105550101", note={"2105550101": 2105550101})
+    assert stack.audit()[0]["arguments"] == {"phone_number": "+***101"}
+    assert "5550101" not in stack.settings.audit_log_file.read_text()
+
+
+async def test_no_audit_log_means_no_access(connect: Connect, stack: Stack) -> None:
+    stack.settings.audit_log_file.mkdir()  # A directory here makes every write fail.
+    async with connect("XN", READ, WRITE) as client:
+        with pytest.raises(MCPError, match="audit log is unavailable"):
+            await client.call_tool("resend_message", {"message_id": "XN-SMS-1001"})
+    assert stack.simulator.requests == []
