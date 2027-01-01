@@ -1,5 +1,7 @@
 """Each country's team sees only its own data."""
 
+from datetime import UTC, datetime
+
 import pytest
 
 from operator_simulator.data import build_platforms
@@ -8,7 +10,7 @@ from tests.helpers import READ, WRITE, error, ok
 
 pytestmark = pytest.mark.anyio
 
-PLATFORMS = build_platforms()
+PLATFORMS = build_platforms(datetime.now(UTC))
 
 
 def every_lookup(country: str) -> list[tuple[str, dict[str, str]]]:

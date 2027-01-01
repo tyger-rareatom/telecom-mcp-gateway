@@ -2,6 +2,7 @@
 so no phone number here can belong to a real person."""
 
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta
 from typing import Any
 
 Record = dict[str, Any]
@@ -20,12 +21,11 @@ class Platform:
     resends: dict[str, str] = field(default_factory=dict)
 
 
-def _at(clock: str) -> str:
-    return f"2026-11-16T{clock}Z"
+def _build(code: str, dial_code: str, first_id: int, unit: int, now: datetime) -> Platform:
+    """The same four support cases in each country, with different IDs, numbers and amounts.
 
-
-def _build(code: str, dial_code: str, first_id: int, unit: int) -> Platform:
-    """The same four support cases in each country, with different IDs, numbers and amounts."""
+    They happened in the last two hours, so "I bought data earlier today" matches the records.
+    """
     platform = Platform(code)
     price = 5 * unit
 
@@ -38,6 +38,11 @@ def _build(code: str, dial_code: str, first_id: int, unit: int) -> Platform:
         failure: str | None = None,
     ) -> None:
         phone = f"{dial_code}555010{case}"
+        started = now.replace(microsecond=0) - timedelta(hours=2) + timedelta(minutes=case)
+
+        def at(seconds: int) -> str:
+            return (started + timedelta(seconds=seconds)).isoformat()
+
         number = first_id + case - 1
         session_id, charge_id, message_id = (
             f"{code}-{kind}-{number}" for kind in ("USSD", "CHG", "SMS")
@@ -53,16 +58,16 @@ def _build(code: str, dial_code: str, first_id: int, unit: int) -> Platform:
             "session_id": session_id,
             "phone_number": phone,
             "service_code": "*100#",
-            "started_at": _at(f"09:0{case}:00"),
+            "started_at": at(0),
             "outcome": "completed" if completed else "timed_out",
             "steps": [
                 {
-                    "time": _at(f"09:0{case}:00"),
+                    "time": at(0),
                     "screen": "1. Buy data  2. Check balance",
                     "customer_input": "1",
                 },
                 {
-                    "time": _at(f"09:0{case}:08"),
+                    "time": at(8),
                     "screen": "1GB data bundle, valid 7 days. 1. Confirm  2. Cancel",
                     "customer_input": "1" if completed else None,
                 },
@@ -74,7 +79,7 @@ def _build(code: str, dial_code: str, first_id: int, unit: int) -> Platform:
         platform.charges[charge_id] = {
             "charge_id": charge_id,
             "phone_number": phone,
-            "time": _at(f"09:0{case}:15"),
+            "time": at(15),
             "product": "1GB data bundle, 7 days",
             "amount": price,
             "payment_status": "completed",
@@ -82,7 +87,8 @@ def _build(code: str, dial_code: str, first_id: int, unit: int) -> Platform:
             "session_id": session_id,
             "receipt_message_id": message_id,
         }
-        final = "failed" if failure else "delivered"
+        # The network keeps trying to deliver an SMS for 30 minutes, then gives up.
+        final, final_seconds = ("failed", 17 + 30 * 60) if failure else ("delivered", 40)
         platform.messages[message_id] = {
             "message_id": message_id,
             "phone_number": phone,
@@ -90,10 +96,10 @@ def _build(code: str, dial_code: str, first_id: int, unit: int) -> Platform:
             "text": f"Dear {name}, you bought 1GB, valid 7 days. Ref {charge_id}.",
             "status": final,
             "events": [
-                {"time": _at(f"09:0{case}:16"), "status": "queued", "detail": "Accepted"},
-                {"time": _at(f"09:0{case}:17"), "status": "sent", "detail": "Sent to the network"},
+                {"time": at(16), "status": "queued", "detail": "Accepted"},
+                {"time": at(17), "status": "sent", "detail": "Sent to the network"},
                 {
-                    "time": _at(f"09:0{case}:40"),
+                    "time": at(final_seconds),
                     "status": final,
                     "detail": failure or "Confirmed by the handset",
                 },
@@ -102,16 +108,20 @@ def _build(code: str, dial_code: str, first_id: int, unit: int) -> Platform:
             "resend_of": None,
         }
 
-    add_case(1, "Test Customer One", failure="Handset switched off until the message expired")
+    add_case(
+        1,
+        "Test Customer One",
+        failure="Handset switched off until the message expired after 30 minutes",
+    )
     add_case(2, "Test Customer Two", completed=False)
     add_case(3, "Test Customer Three", product_status="not_delivered")
     add_case(4, "Test Customer Four")
     return platform
 
 
-def build_platforms() -> dict[str, Platform]:
+def build_platforms(now: datetime) -> dict[str, Platform]:
     return {
-        "XN": _build("XN", "+210", first_id=1001, unit=100),
-        "XE": _build("XE", "+214", first_id=2001, unit=2500),
-        "XS": _build("XS", "+215", first_id=3001, unit=150),
+        "XN": _build("XN", "+210", first_id=1001, unit=100, now=now),
+        "XE": _build("XE", "+214", first_id=2001, unit=2500, now=now),
+        "XS": _build("XS", "+215", first_id=3001, unit=150, now=now),
     }

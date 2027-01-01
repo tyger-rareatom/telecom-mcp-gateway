@@ -70,6 +70,9 @@ packages for you.
    uv run python examples/walkthrough.py
    ```
 
+   Each failed SMS can be resent once. To start again with fresh records, stop `local-stack` with
+   Ctrl+C and run it again.
+
 ### Connect Claude Code
 
 ```bash
@@ -78,7 +81,7 @@ claude mcp add --transport http telecom http://127.0.0.1:8000/mcp --header "Auth
 
 In PowerShell, write `$env:GATEWAY_TOKEN` instead of `$GATEWAY_TOKEN`. Then ask:
 
-- "Customer +2105550101 bought data and got no receipt. What happened?"
+- "Customer +2105550101 bought data today and got no receipt. What happened?"
 - "Customer +2105550103 says they paid and got no data. Is that right?"
 - "Look up +2145550101." This is an Eastland customer, so Claude finds nothing.
 

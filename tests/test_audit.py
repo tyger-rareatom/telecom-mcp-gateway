@@ -1,8 +1,13 @@
 """Every tool call leaves a record, and a call that cannot be recorded does not run."""
 
+import logging
+import sys
+
 import pytest
 from mcp import MCPError
+from uvicorn.logging import AccessFormatter
 
+from telecom_mcp_gateway.audit import mask_server_logs
 from tests.conftest import Connect, Stack
 from tests.helpers import READ, WRITE, error, ok
 
@@ -45,8 +50,37 @@ async def test_phone_numbers_are_masked(connect: Connect, stack: Stack) -> None:
         await ok(client, "get_subscriber", phone_number="+2105550101")
         # Also when Claude puts the number in the wrong place.
         await error(client, "get_charge", charge_id="+2105550101", note={"2105550101": 2105550101})
-    assert stack.audit()[0]["arguments"] == {"phone_number": "+***101"}
+    assert stack.audit()[0]["arguments"] == {"phone_number": "+210***101"}
     assert "5550101" not in stack.settings.audit_log_file.read_text()
+
+
+async def test_an_attempt_on_another_country_s_customer_is_recognisable(
+    connect: Connect, stack: Stack
+) -> None:
+    async with connect("XN") as client:
+        await error(client, "get_subscriber", phone_number="+2145550101")
+    entry = stack.audit()[-1]
+    assert entry["arguments"] == {"phone_number": "+214***101"}
+    assert "No subscriber +214***101 in Northland" in entry["reason"]
+
+
+def test_server_logs_hide_phone_numbers(capsys: pytest.CaptureFixture[str]) -> None:
+    """Use the web server's real access log format, which reads the arguments one by one."""
+    original = logging.getLogRecordFactory()
+    handler = logging.StreamHandler(sys.stderr)
+    handler.setFormatter(AccessFormatter("%(client_addr)s %(request_line)s %(status_code)s"))
+    logger = logging.getLogger("test.access")
+    logger.addHandler(handler)
+    try:
+        mask_server_logs()
+        path = "/XN/v1/subscribers/%2B2105550101/activity?limit=10"
+        logger.error('%s - "%s %s HTTP/%s" %d', "127.0.0.1:50000", "GET", path, "1.1", 200)
+    finally:
+        logging.setLogRecordFactory(original)
+        logger.removeHandler(handler)
+    line = capsys.readouterr().err
+    assert "2105550101" not in line
+    assert "GET /XN/v1/subscribers/%2B210***101/activity?limit=10 HTTP/1.1 200" in line
 
 
 async def test_no_audit_log_means_no_access(connect: Connect, stack: Stack) -> None:

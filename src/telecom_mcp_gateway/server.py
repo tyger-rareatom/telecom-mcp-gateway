@@ -19,7 +19,7 @@ from mcp.types import ToolAnnotations
 from pydantic import AnyHttpUrl, Field
 from starlette.applications import Starlette
 
-from telecom_mcp_gateway.audit import AuditLog
+from telecom_mcp_gateway.audit import AuditLog, mask_server_logs
 from telecom_mcp_gateway.auth import READ_SCOPE, WRITE_SCOPE, JwtVerifier, current_country_code
 from telecom_mcp_gateway.config import Settings, load_settings
 from telecom_mcp_gateway.models import (
@@ -62,6 +62,8 @@ ChargeId = Annotated[
     str, Field(pattern=r"^[A-Z]{2}-CHG-[0-9]{1,6}$", description="Such as XN-CHG-1001.")
 ]
 
+CHECK_NUMBER = "Check the number with the customer."
+
 READ_ONLY = ToolAnnotations(read_only_hint=True, open_world_hint=False)
 SAFE_WRITE = ToolAnnotations(
     read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False
@@ -69,15 +71,14 @@ SAFE_WRITE = ToolAnnotations(
 
 
 @contextmanager
-def _readable_errors(api: OperatorApi, record: str) -> Iterator[None]:
+def _readable_errors(
+    api: OperatorApi, record: str, advice: str = "Find record IDs with list_recent_activity."
+) -> Iterator[None]:
     """Turn platform failures into messages that Claude can act on."""
     try:
         yield
     except RecordNotFound:
-        raise ToolError(
-            f"No {record} in {api.country.name}. Check it with the customer, "
-            "or find record IDs with list_recent_activity."
-        ) from None
+        raise ToolError(f"No {record} in {api.country.name}. {advice}") from None
     except PlatformUnavailable:
         raise ToolError(
             f"The {api.country.name} platform is not responding, so it is unknown whether "
@@ -114,7 +115,7 @@ def build_server(settings: Settings) -> tuple[MCPServer, dict[str, OperatorApi]]
     async def get_subscriber(phone_number: PhoneNumber) -> Subscriber:
         """Get a customer's account status, plan and balance."""
         api = api_for_caller()
-        with _readable_errors(api, f"subscriber {phone_number}"):
+        with _readable_errors(api, f"subscriber {phone_number}", CHECK_NUMBER):
             body = await api.get("subscribers", phone_number)
         return Subscriber.model_validate({**body, "balance": api.money(body["balance"])})
 
@@ -128,7 +129,7 @@ def build_server(settings: Settings) -> tuple[MCPServer, dict[str, OperatorApi]]
         Start here when you have a phone number and no record ID.
         """
         api = api_for_caller()
-        with _readable_errors(api, f"subscriber {phone_number}"):
+        with _readable_errors(api, f"subscriber {phone_number}", CHECK_NUMBER):
             body = await api.get("subscribers", phone_number, "activity", limit=limit)
         return RecentActivity.model_validate(body)
 
@@ -205,5 +206,6 @@ def build_app(settings: Settings) -> Starlette:
 
 
 def main() -> None:
+    mask_server_logs()
     settings = load_settings(Path(os.environ.get("GATEWAY_CONFIG", "config/local.toml")))
     uvicorn.run(build_app(settings), host=settings.host, port=settings.port)

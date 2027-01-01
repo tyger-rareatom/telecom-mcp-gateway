@@ -1,6 +1,7 @@
 """What Claude can learn from the tools, and what it must not see."""
 
 import json
+from datetime import UTC, datetime, timedelta
 
 import pytest
 
@@ -106,3 +107,20 @@ async def test_two_instances_can_serve_one_client_in_turn(connect: Connect, stac
         repeat = await ok(second, "resend_message", message_id="XN-SMS-1001")
     assert repeat["already_resent"] is True
     assert repeat["new_message_id"] == sent["new_message_id"]
+
+
+async def test_the_records_are_recent_and_in_the_past(connect: Connect) -> None:
+    async with connect("XN", READ, WRITE) as client:
+        sent = await ok(client, "resend_message", message_id="XN-SMS-1001")
+        activity = await ok(client, "list_recent_activity", phone_number="+2105550101")
+    now = datetime.now(UTC)
+    times = [datetime.fromisoformat(item["time"]) for item in activity["items"]]
+    assert activity["items"][0]["id"] == sent["new_message_id"]
+    assert all(now - timedelta(hours=3) < time <= now for time in times)
+
+
+async def test_an_unknown_number_does_not_send_claude_in_a_circle(connect: Connect) -> None:
+    async with connect("XN") as client:
+        message = await error(client, "list_recent_activity", phone_number="+2105559999")
+    assert "Check the number" in message
+    assert "with list_recent_activity" not in message

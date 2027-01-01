@@ -17,6 +17,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from operator_simulator.app import build_simulator
+from telecom_mcp_gateway.audit import mask_server_logs
 from telecom_mcp_gateway.auth import READ_SCOPE, WRITE_SCOPE
 from telecom_mcp_gateway.config import load_settings
 from telecom_mcp_gateway.server import build_app
@@ -88,6 +89,7 @@ def dev_token() -> None:
 
 
 def local_stack() -> None:
+    mask_server_logs()
     _ensure_keys()
     api_keys = {code: secrets.token_hex(16) for code in COUNTRIES}
     for code, key in api_keys.items():
