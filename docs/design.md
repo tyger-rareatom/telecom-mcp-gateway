@@ -56,9 +56,13 @@ by that ID.
 ## The audit log is written before the tool runs
 
 **Decision.** Each call writes a `started` line, then a line with the outcome. If the first line cannot be
-written, the call is refused.
+written, the call is refused. The outcome of a resend includes the new message ID and `already_resent`,
+so the log tells a repeat from a new SMS. No other result data is kept.
 
 **Reason.** Writing only at the end would lose the record of a call that crashed halfway.
+
+**Limit.** If the platform's answer is lost and the gateway tries again, a single call can show
+`already_resent: true`. The first try sent the SMS and the second found it.
 
 **Cost.** Two lines for each call, and the gateway stops working if its log disk is full. For access to
 customer data, that is the safer failure.

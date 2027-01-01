@@ -33,6 +33,10 @@ READ_TOOLS = frozenset(
     }
 )
 
+# The only result fields that the audit log keeps. They show whether a resend sent a new SMS
+# or repeated an earlier one. Every other field stays out, because it can hold customer data.
+AUDITED_RESULT_FIELDS = ("new_message_id", "already_resent")
+
 
 def required_scope(tool_name: str) -> str:
     return READ_SCOPE if tool_name in READ_TOOLS else WRITE_SCOPE
@@ -40,6 +44,13 @@ def required_scope(tool_name: str) -> str:
 
 def _text(result: CallToolResult) -> str:
     return " ".join(block.text for block in result.content if isinstance(block, TextContent))
+
+
+def _audited_fields(result: Result) -> dict[str, object]:
+    content = result.structured_content if isinstance(result, CallToolResult) else None
+    if not isinstance(content, dict):
+        return {}
+    return {name: mask(content[name]) for name in AUDITED_RESULT_FIELDS if name in content}
 
 
 class ToolPolicy(MethodMiddleware):
@@ -87,7 +98,7 @@ class ToolPolicy(MethodMiddleware):
         outcome: dict[str, object] = {"status": "failed"}
         try:
             result = await call_next(ctx, params)
-            outcome = {"status": "ok"}
+            outcome = {"status": "ok", **_audited_fields(result)}
             if isinstance(result, CallToolResult) and result.is_error:
                 outcome = {"status": "error", "reason": mask(_text(result))}
             return result

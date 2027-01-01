@@ -45,6 +45,22 @@ async def test_refused_and_failed_calls_are_recorded_too(connect: Connect, stack
     ]
 
 
+async def test_a_repeated_resend_is_marked_as_a_repeat(connect: Connect, stack: Stack) -> None:
+    async with connect("XN", READ, WRITE) as client:
+        await ok(client, "resend_message", message_id="XN-SMS-1001")
+        await ok(client, "resend_message", message_id="XN-SMS-1001")
+    first, second = [entry for entry in stack.audit() if entry["status"] == "ok"]
+    assert (first["already_resent"], second["already_resent"]) == (False, True)
+    assert first["new_message_id"] == second["new_message_id"] == "XN-SMS-1005"
+
+
+async def test_customer_data_in_results_is_not_recorded(connect: Connect, stack: Stack) -> None:
+    async with connect("XN") as client:
+        await ok(client, "get_subscriber", phone_number="+2105550101")
+    started, finished = stack.audit()
+    assert finished.keys() - started.keys() == {"duration_ms"}
+
+
 async def test_phone_numbers_are_masked(connect: Connect, stack: Stack) -> None:
     async with connect("XN") as client:
         await ok(client, "get_subscriber", phone_number="+2105550101")
