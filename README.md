@@ -49,6 +49,22 @@ The tests start the real servers on real ports and call them with the MCP client
 You need [uv](https://docs.astral.sh/uv/getting-started/installation/). It installs Python and the
 packages for you.
 
+### See the demo
+
+```bash
+uv run demo
+```
+
+This also needs [Claude Code](https://code.claude.com/docs). The command starts the gateway and the
+simulated platforms with fresh records, signs you in as a Northland support agent for one hour, and opens
+Claude Code with the gateway as its only MCP server. It prints four questions to ask. You approve each SMS
+yourself. When you leave Claude Code, everything stops.
+
+Already in Claude Code in this folder? Type `/demo`. On Windows it opens the demo in a new window. On other
+systems it tells you what to run.
+
+### Run each part yourself
+
 1. Start the gateway and the simulated platforms:
 
    ```bash
@@ -129,6 +145,7 @@ the same name.
 | [`policy.py`](src/telecom_mcp_gateway/policy.py) | Permission and audit checks around every call |
 | [`operator_api.py`](src/telecom_mcp_gateway/operator_api.py) | Calls to a country's platform, with retries |
 | [`models.py`](src/telecom_mcp_gateway/models.py) | The fields that Claude can see |
+| [`demo.py`](src/telecom_mcp_gateway/demo.py) | The one-command demo |
 | [`operator_simulator/`](src/operator_simulator) | The simulated platforms |
 | [`evals/`](evals) | The test of Claude's tool choice |
 | [`docs/design.md`](docs/design.md) | Why it is built this way |
