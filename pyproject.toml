@@ -18,6 +18,7 @@ dependencies = [
 [project.scripts]
 telecom-mcp-gateway = "telecom_mcp_gateway.server:main"
 local-stack = "telecom_mcp_gateway.local:local_stack"
+demo = "telecom_mcp_gateway.demo:main"
 dev-token = "telecom_mcp_gateway.local:dev_token"
 
 [build-system]

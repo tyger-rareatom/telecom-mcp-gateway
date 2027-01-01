@@ -68,7 +68,7 @@ def sign_token(
     return jwt.encode(claims, private_key, algorithm="RS256")
 
 
-def _ensure_keys() -> str:
+def ensure_keys() -> str:
     if not PRIVATE_KEY.exists() or not PUBLIC_KEY.exists():
         private, public = new_key_pair()
         PRIVATE_KEY.parent.mkdir(exist_ok=True)
@@ -85,15 +85,21 @@ def dev_token() -> None:
     parser.add_argument("--write", action="store_true", help="also allow resend_message")
     args = parser.parse_args()
     scopes = (READ_SCOPE, WRITE_SCOPE) if args.write else (READ_SCOPE,)
-    print(sign_token(_ensure_keys(), country=args.country, user=args.user, scopes=scopes))
+    print(sign_token(ensure_keys(), country=args.country, user=args.user, scopes=scopes))
+
+
+def new_api_keys() -> dict[str, str]:
+    """Create a key for each simulated platform, and put it where the settings look for it."""
+    api_keys = {code: secrets.token_hex(16) for code in COUNTRIES}
+    for code, key in api_keys.items():
+        os.environ[f"OPERATOR_API_KEY_{code}"] = key
+    return api_keys
 
 
 def local_stack() -> None:
     mask_server_logs()
-    _ensure_keys()
-    api_keys = {code: secrets.token_hex(16) for code in COUNTRIES}
-    for code, key in api_keys.items():
-        os.environ[f"OPERATOR_API_KEY_{code}"] = key
+    ensure_keys()
+    api_keys = new_api_keys()
     settings = load_settings(CONFIG)
 
     async def serve_both() -> None:
