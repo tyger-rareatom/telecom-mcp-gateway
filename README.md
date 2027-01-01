@@ -60,6 +60,9 @@ simulated platforms with fresh records, signs you in as a Northland support agen
 Claude Code with the gateway as its only MCP server. It prints four questions to ask. You approve each SMS
 yourself. When you leave Claude Code, everything stops.
 
+Already in Claude Code in this folder? Type `/demo`. On Windows it opens the demo in a new window. On other
+systems it tells you what to run.
+
 ### Run each part yourself
 
 1. Start the gateway and the simulated platforms:

@@ -1,11 +1,13 @@
 """One command for the whole demo: start everything, open Claude Code, and clean up afterwards."""
 
+import argparse
 import json
 import logging
 import os
 import shutil
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import time
@@ -28,6 +30,15 @@ SERVER_LOG = Path(".local/demo-server.log")
 # Claude Code runs outside the repository, so it cannot read the answers in the source code.
 # The folder stays the same between runs, so Claude Code asks only once whether to trust it.
 WORKSPACE = Path.home() / "telecom-demo"
+
+# When Claude Code opens the demo, it passes on variables that describe its own session.
+# These are the ones that hold the user's settings instead.
+USER_SETTINGS = (
+    "CLAUDE_CODE_USE_",
+    "CLAUDE_CODE_OAUTH_TOKEN",
+    "CLAUDE_CODE_GIT_BASH_PATH",
+    "CLAUDE_CONFIG_DIR",
+)
 
 QUESTIONS = """
 Ask these in order:
@@ -95,6 +106,12 @@ def claude_command(claude: str, connection: Path) -> list[str]:
 def claude_environment(environment: Mapping[str, str]) -> dict[str, str]:
     """Keep the platforms' keys from Claude, and personal details off the screen."""
     kept = {k: v for k, v in environment.items() if not k.startswith("OPERATOR_API_KEY_")}
+    if "CLAUDECODE" in kept:
+        kept = {
+            k: v
+            for k, v in kept.items()
+            if not k.startswith("CLAUDE") or k.startswith(USER_SETTINGS)
+        }
     return kept | {
         "IS_DEMO": "1",  # Hides the email address and organization name.
         "CLAUDE_CODE_HIDE_CWD": "1",
@@ -103,13 +120,31 @@ def claude_environment(environment: Mapping[str, str]) -> dict[str, str]:
     }
 
 
-def main() -> None:
+def find_claude() -> str:
     claude = shutil.which("claude")
     if claude is None:
         raise SystemExit("Install Claude Code first: https://code.claude.com/docs")
     if not CONFIG.exists():
         raise SystemExit("Run this command from the root of the repository.")
+    return claude
 
+
+def open_window() -> None:
+    """Start the demo in its own window, so that it can be started from inside Claude Code."""
+    find_claude()
+    for port in (SIMULATOR_PORT, 8000):
+        listen(port).close()
+    if sys.platform != "win32":
+        raise SystemExit("Open a new terminal in this folder and run: uv run demo")
+    subprocess.Popen(
+        [sys.executable, "-m", "telecom_mcp_gateway.demo", "--wait"],
+        creationflags=subprocess.CREATE_NEW_CONSOLE,
+    )
+    print("The demo is opening in a new window. The questions to ask are at the top of it.")
+
+
+def run_demo() -> None:
+    claude = find_claude()
     private_key = ensure_keys()
     logging.basicConfig(filename=SERVER_LOG, filemode="w", level=logging.INFO)
     mask_server_logs()
@@ -135,3 +170,25 @@ def main() -> None:
             check=False,
         )
     print(f"\nThe demo has stopped. Every call is in {settings.audit_log_file}.")
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Run the whole demo in Claude Code.")
+    parser.add_argument("--new-window", action="store_true", help="open it in a new window")
+    parser.add_argument("--wait", action="store_true", help="keep the window open at the end")
+    args = parser.parse_args()
+    if args.new_window:
+        open_window()
+        return
+    try:
+        run_demo()
+    except SystemExit as error:
+        if not args.wait:
+            raise
+        print(error)
+    if args.wait:
+        input("Press Enter to close this window.")
+
+
+if __name__ == "__main__":
+    main()

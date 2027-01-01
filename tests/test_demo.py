@@ -40,3 +40,17 @@ def test_a_port_in_use_is_explained() -> None:
         port = taken.getsockname()[1]
         with pytest.raises(SystemExit, match=f"Port {port} is in use"):
             listen(port)
+
+
+def test_the_demo_is_a_separate_session_when_claude_code_opens_it() -> None:
+    inherited = {
+        "CLAUDECODE": "1",
+        "CLAUDE_CODE_SESSION_ID": "outer",
+        "CLAUDE_CODE_USE_BEDROCK": "1",
+        "CLAUDE_CONFIG_DIR": "/config",
+    }
+    environment = claude_environment(inherited)
+    assert "CLAUDECODE" not in environment
+    assert "CLAUDE_CODE_SESSION_ID" not in environment
+    assert environment["CLAUDE_CODE_USE_BEDROCK"] == "1"  # The user's own settings stay.
+    assert environment["CLAUDE_CONFIG_DIR"] == "/config"
