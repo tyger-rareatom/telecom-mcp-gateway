@@ -11,6 +11,7 @@ import sys
 import tempfile
 import threading
 import time
+import traceback
 from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
@@ -79,15 +80,19 @@ def serve(app: ASGIApp, listener: socket.socket) -> Iterator[None]:
         thread.join(timeout=5)
 
 
-def write_connection(path: Path, url: str, token: str) -> None:
-    """Save the connection in a file, because other programs can see a command line."""
-    server = {"type": "http", "url": url, "headers": {"Authorization": f"Bearer {token}"}}
+def write_connection(path: Path, url: str) -> None:
+    """Save the connection without the token. Claude Code fills it in from its environment."""
+    headers = {"Authorization": "Bearer ${GATEWAY_TOKEN}"}
+    server = {"type": "http", "url": url, "headers": headers}
     path.write_text(json.dumps({"mcpServers": {"telecom": server}}))
 
 
 def claude_command(claude: str, connection: Path) -> list[str]:
     """Connect only the gateway, and approve only its read tools in advance."""
     read_tools = ",".join(f"mcp__telecom__{tool}" for tool in sorted(READ_TOOLS))
+    # If someone chooses "don't ask again", Claude Code saves that for the next run too. An ask rule
+    # wins over a saved approval, so a person still approves every SMS.
+    always_ask = {"permissions": {"ask": ["mcp__telecom__resend_message"]}}
     return [
         claude,
         "--strict-mcp-config",
@@ -95,6 +100,8 @@ def claude_command(claude: str, connection: Path) -> list[str]:
         str(connection),
         "--allowedTools",
         read_tools,
+        "--settings",
+        json.dumps(always_ask),
         "--permission-mode",
         "default",
         "--setting-sources",  # Leave out personal hooks, plugins and status lines.
@@ -103,7 +110,7 @@ def claude_command(claude: str, connection: Path) -> list[str]:
     ]
 
 
-def claude_environment(environment: Mapping[str, str]) -> dict[str, str]:
+def claude_environment(environment: Mapping[str, str], token: str) -> dict[str, str]:
     """Keep the platforms' keys from Claude, and personal details off the screen."""
     kept = {k: v for k, v in environment.items() if not k.startswith("OPERATOR_API_KEY_")}
     if "CLAUDECODE" in kept:
@@ -113,9 +120,11 @@ def claude_environment(environment: Mapping[str, str]) -> dict[str, str]:
             if not k.startswith("CLAUDE") or k.startswith(USER_SETTINGS)
         }
     return kept | {
+        "GATEWAY_TOKEN": token,
         "IS_DEMO": "1",  # Hides the email address and organization name.
         "CLAUDE_CODE_HIDE_CWD": "1",
         "CLAUDE_CODE_DISABLE_CLAUDE_MDS": "1",
+        "CLAUDE_CODE_DISABLE_AUTO_MEMORY": "1",  # Each run starts fresh.
         "CLAUDE_CODE_ENABLE_PROMPT_SUGGESTION": "false",  # No grey text in the question box.
     }
 
@@ -146,8 +155,6 @@ def open_window() -> None:
 def run_demo() -> None:
     claude = find_claude()
     private_key = ensure_keys()
-    logging.basicConfig(filename=SERVER_LOG, filemode="w", level=logging.INFO)
-    mask_server_logs()
     api_keys = new_api_keys()
     settings = load_settings(CONFIG)
     token = sign_token(private_key, country="XN", scopes=(READ_SCOPE, WRITE_SCOPE))
@@ -156,19 +163,24 @@ def run_demo() -> None:
     with (
         listen(SIMULATOR_PORT) as simulator_socket,
         listen(settings.port) as gateway_socket,
-        serve(build_simulator(api_keys), simulator_socket),
-        serve(build_app(settings), gateway_socket),
-        tempfile.TemporaryDirectory() as private_folder,
     ):
-        connection = Path(private_folder) / "connection.json"
-        write_connection(connection, settings.resource_url, token)
-        print(QUESTIONS, flush=True)
-        subprocess.run(  # noqa: S603
-            claude_command(claude, connection),
-            cwd=WORKSPACE,
-            env=claude_environment(os.environ),
-            check=False,
-        )
+        # Only now, because a second start must not empty the log of the demo that is running.
+        logging.basicConfig(filename=SERVER_LOG, filemode="w", level=logging.INFO)
+        mask_server_logs()
+        with (
+            serve(build_simulator(api_keys), simulator_socket),
+            serve(build_app(settings), gateway_socket),
+            tempfile.TemporaryDirectory() as private_folder,
+        ):
+            connection = Path(private_folder) / "connection.json"
+            write_connection(connection, settings.resource_url)
+            print(QUESTIONS, flush=True)
+            subprocess.run(  # noqa: S603
+                claude_command(claude, connection),
+                cwd=WORKSPACE,
+                env=claude_environment(os.environ, token),
+                check=False,
+            )
     print(f"\nThe demo has stopped. Every call is in {settings.audit_log_file}.")
 
 
@@ -186,6 +198,10 @@ def main() -> None:
         if not args.wait:
             raise
         print(error)
+    except Exception:
+        if not args.wait:
+            raise
+        traceback.print_exc()
     if args.wait:
         input("Press Enter to close this window.")
 
