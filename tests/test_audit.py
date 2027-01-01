@@ -47,11 +47,45 @@ async def test_refused_and_failed_calls_are_recorded_too(connect: Connect, stack
 
 async def test_a_repeated_resend_is_marked_as_a_repeat(connect: Connect, stack: Stack) -> None:
     async with connect("XN", READ, WRITE) as client:
-        await ok(client, "resend_message", message_id="XN-SMS-1001")
+        sent = await ok(client, "resend_message", message_id="XN-SMS-1001")
         await ok(client, "resend_message", message_id="XN-SMS-1001")
     first, second = [entry for entry in stack.audit() if entry["status"] == "ok"]
     assert (first["already_resent"], second["already_resent"]) == (False, True)
-    assert first["new_message_id"] == second["new_message_id"] == "XN-SMS-1005"
+    assert first["new_message_id"] == second["new_message_id"] == sent["new_message_id"]
+
+
+async def test_a_resend_with_one_lost_answer_is_marked_as_a_repeat(
+    connect: Connect, stack: Stack
+) -> None:
+    stack.simulator.lose_responses = 1  # The gateway's second try finds the SMS already sent.
+    async with connect("XN", READ, WRITE) as client:
+        await ok(client, "resend_message", message_id="XN-SMS-1001")
+    assert (stack.audit()[-1]["status"], stack.audit()[-1]["already_resent"]) == ("ok", True)
+
+
+async def test_a_resend_with_both_answers_lost_is_an_error_then_a_repeat(
+    connect: Connect, stack: Stack
+) -> None:
+    """The SMS was sent, but the gateway cannot know that until the next call."""
+    stack.simulator.lose_responses = 2
+    async with connect("XN", READ, WRITE) as client:
+        await error(client, "resend_message", message_id="XN-SMS-1001")
+        await ok(client, "resend_message", message_id="XN-SMS-1001")
+    unknown, repeat = [entry for entry in stack.audit() if entry["status"] != "started"]
+    assert unknown["status"] == "error"
+    assert "not responding" in unknown["reason"]
+    assert "already_resent" not in unknown
+    assert repeat["already_resent"] is True
+
+
+async def test_a_refused_resend_is_recorded_with_its_reason(connect: Connect, stack: Stack) -> None:
+    async with connect("XN", READ, WRITE) as client:
+        sent = await ok(client, "resend_message", message_id="XN-SMS-1001")
+        await error(client, "resend_message", message_id=sent["new_message_id"])  # Delivered.
+    entry = stack.audit()[-1]
+    assert entry["status"] == "error"
+    assert "only a failed message can be" in entry["reason"]
+    assert "already_resent" not in entry
 
 
 async def test_customer_data_in_results_is_not_recorded(connect: Connect, stack: Stack) -> None:

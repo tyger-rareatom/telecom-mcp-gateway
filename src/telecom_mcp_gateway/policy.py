@@ -98,9 +98,10 @@ class ToolPolicy(MethodMiddleware):
         outcome: dict[str, object] = {"status": "failed"}
         try:
             result = await call_next(ctx, params)
-            outcome = {"status": "ok", **_audited_fields(result)}
             if isinstance(result, CallToolResult) and result.is_error:
                 outcome = {"status": "error", "reason": mask(_text(result))}
+            else:
+                outcome = {"status": "ok", **_audited_fields(result)}
             return result
         finally:
             duration_ms = round((time.perf_counter() - started) * 1000)

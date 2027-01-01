@@ -61,8 +61,15 @@ so the log tells a repeat from a new SMS. No other result data is kept.
 
 **Reason.** Writing only at the end would lose the record of a call that crashed halfway.
 
-**Limit.** If the platform's answer is lost and the gateway tries again, a single call can show
-`already_resent: true`. The first try sent the SMS and the second found it.
+**Limit.** The gateway tries each request twice, and the platform can send the SMS while its answer is
+lost:
+
+- One lost answer: the call shows `already_resent: true`, because the second try finds the SMS already sent.
+- Both answers lost: the call shows `error`, although the SMS was sent. The next call shows
+  `already_resent: true`.
+
+So an `error` on a resend means "unknown" when the reason is that the platform is not responding. Check
+the customer's recent activity to see whether the SMS was sent.
 
 **Cost.** Two lines for each call, and the gateway stops working if its log disk is full. For access to
 customer data, that is the safer failure.
